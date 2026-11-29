@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="MIRANDA_MP2/MIRANDA_MP2.vcxproj" Id="d2308f2e-85df-4f4a-99c8-5117ccd4004a" />
+</Solution>
