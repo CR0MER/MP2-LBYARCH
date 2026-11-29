@@ -1,16 +1,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-#include <windows.h>
+#include <time.h>
 
 #define RUNS 20
 
-typedef void (*kernel_t)(double* A, double* B, long long n, double* sdot);
-
-// x86-64 kernel, see asmdot_product.asm
+// X86-64 kernel
 extern void asmdot_product(double* A, double* B, long long n, double* sdot);
 
-// C kernel, also serves as the answer key
+// C kernel & answer key
 void cdot_product(double* A, double* B, long long n, double* sdot) {
 	double total = 0.0;
 	for (long long i = 0; i < n; i++) {
@@ -24,22 +22,6 @@ void fill_random(double* arr, long long n, double lo, double hi) {
 	for (long long i = 0; i < n; i++) {
 		arr[i] = lo + (hi - lo) * ((double)rand() / RAND_MAX);
 	}
-}
-
-// runs a kernel RUNS times, returns the average time (ms) of the kernel call only
-// the result of the last run is stored in *sdot
-double time_kernel(kernel_t kernel, double* A, double* B, long long n, double* sdot) {
-	LARGE_INTEGER freq, t_start, t_end;
-	double sum_ms = 0.0;
-
-	QueryPerformanceFrequency(&freq);
-	for (int r = 0; r < RUNS; r++) {
-		QueryPerformanceCounter(&t_start);
-		kernel(A, B, n, sdot);
-		QueryPerformanceCounter(&t_end);
-		sum_ms += (double)(t_end.QuadPart - t_start.QuadPart) * 1000.0 / freq.QuadPart;
-	}
-	return sum_ms / RUNS;
 }
 
 int main() {
@@ -67,8 +49,17 @@ int main() {
 		long long n = 1LL << exps[i];
 		double sdot_c, sdot_asm;
 
-		double ms_c = time_kernel(cdot_product, A, B, n, &sdot_c);
-		double ms_asm = time_kernel(asmdot_product, A, B, n, &sdot_asm);
+		clock_t start = clock();
+		for (int r = 0; r < RUNS; r++) {
+			cdot_product(A, B, n, &sdot_c);
+		}
+		double ms_c = (double)(clock() - start) * 1000.0 / CLOCKS_PER_SEC / RUNS;
+
+		start = clock();
+		for (int r = 0; r < RUNS; r++) {
+			asmdot_product(A, B, n, &sdot_asm);
+		}
+		double ms_asm = (double)(clock() - start) * 1000.0 / CLOCKS_PER_SEC / RUNS;
 
 		const char* check = (fabs(sdot_c - sdot_asm) < 1e-6) ? "OK" : "MISMATCH";
 		printf("2^%-4d | %18.6f | %18.6f | %10.4f | %10.4f | %s\n",
