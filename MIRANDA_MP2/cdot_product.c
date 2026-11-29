@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
-#include <time.h>
+#include <windows.h>
 
 #define RUNS 20
 
@@ -24,6 +24,14 @@ void fill_random(double* arr, long long n, double lo, double hi) {
 	}
 }
 
+// current time in milliseconds
+double now_ms() {
+	LARGE_INTEGER freq, count;
+	QueryPerformanceFrequency(&freq);
+	QueryPerformanceCounter(&count);
+	return (double)count.QuadPart * 1000.0 / (double)freq.QuadPart;
+}
+
 int main() {
 	// vector lengths 2^20, 2^24, 2^28 (2^30 does not fit in my laptop's memory)
 	const int exps[] = { 20, 24, 28 };
@@ -42,28 +50,39 @@ int main() {
 	fill_random(A, max_n, -1.0, 1.0);
 	fill_random(B, max_n, -1.0, 1.0);
 
-	printf("%-6s | %-18s | %-18s | %-10s | %-10s | %s\n",
-		"n", "C sdot", "x86-64 sdot", "C (ms)", "ASM (ms)", "check");
-
 	for (int i = 0; i < count; i++) {
 		long long n = 1LL << exps[i];
-		double sdot_c, sdot_asm;
 
-		clock_t start = clock();
+		double sdot_c[RUNS], sdot_asm[RUNS];
+		double ms_c[RUNS], ms_asm[RUNS];
+		double total_c = 0.0, total_asm = 0.0;
+		int all_ok = 1;
+
+		// time the kernels only, results are printed after
 		for (int r = 0; r < RUNS; r++) {
-			cdot_product(A, B, n, &sdot_c);
-		}
-		double ms_c = (double)(clock() - start) * 1000.0 / CLOCKS_PER_SEC / RUNS;
+			double start = now_ms();
+			cdot_product(A, B, n, &sdot_c[r]);
+			ms_c[r] = now_ms() - start;
 
-		start = clock();
+			start = now_ms();
+			asmdot_product(A, B, n, &sdot_asm[r]);
+			ms_asm[r] = now_ms() - start;
+
+			total_c += ms_c[r];
+			total_asm += ms_asm[r];
+		}
+
+		printf("n = 2^%d (%lld)\n", exps[i], n);
+		printf("%-4s | %-18s | %-10s | %-18s | %-10s | %s\n",
+			"Run", "C sdot", "C (ms)", "x86-64 sdot", "ASM (ms)", "check");
 		for (int r = 0; r < RUNS; r++) {
-			asmdot_product(A, B, n, &sdot_asm);
+			int ok = fabs(sdot_c[r] - sdot_asm[r]) < 1e-6;
+			if (!ok) all_ok = 0;
+			printf("%-4d | %18.6f | %10.4f | %18.6f | %10.4f | %s\n",
+				r + 1, sdot_c[r], ms_c[r], sdot_asm[r], ms_asm[r], ok ? "OK" : "MISMATCH");
 		}
-		double ms_asm = (double)(clock() - start) * 1000.0 / CLOCKS_PER_SEC / RUNS;
-
-		const char* check = (fabs(sdot_c - sdot_asm) < 1e-6) ? "OK" : "MISMATCH";
-		printf("2^%-4d | %18.6f | %18.6f | %10.4f | %10.4f | %s\n",
-			exps[i], sdot_c, sdot_asm, ms_c, ms_asm, check);
+		printf("Average: C = %.4f ms, x86-64 = %.4f ms  (correctness: %s)\n\n",
+			total_c / RUNS, total_asm / RUNS, all_ok ? "PASS" : "FAIL");
 	}
 
 	free(A);
