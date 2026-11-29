@@ -3,83 +3,79 @@
 #include <math.h>
 #include <windows.h>
 
-#define NUM_RUNS 20
+#define RUNS 20
 
+typedef void (*kernel_t)(double* A, double* B, long long n, double* sdot);
+
+// x86-64 kernel, see asmdot_product.asm
 extern void asmdot_product(double* A, double* B, long long n, double* sdot);
 
+// C kernel, also serves as the answer key
 void cdot_product(double* A, double* B, long long n, double* sdot) {
-	double sum = 0.0;
+	double total = 0.0;
 	for (long long i = 0; i < n; i++) {
-		sum += A[i] * B[i];
+		total += A[i] * B[i];
 	}
-	*sdot = sum;
+	*sdot = total;
 }
 
-double* generate_random_array(long long n) {
-	double* arr = (double*)malloc(n * sizeof(double));
-	if (arr == NULL) {
-		return NULL;
-	}
+// fill arr with random doubles between lo and hi
+void fill_random(double* arr, long long n, double lo, double hi) {
 	for (long long i = 0; i < n; i++) {
-		arr[i] = (double)rand() / RAND_MAX;
+		arr[i] = lo + (hi - lo) * ((double)rand() / RAND_MAX);
 	}
-	return arr;
 }
 
-// current time in milliseconds
-double now_ms() {
-	LARGE_INTEGER freq, count;
+// runs a kernel RUNS times, returns the average time (ms) of the kernel call only
+// the result of the last run is stored in *sdot
+double time_kernel(kernel_t kernel, double* A, double* B, long long n, double* sdot) {
+	LARGE_INTEGER freq, t_start, t_end;
+	double sum_ms = 0.0;
+
 	QueryPerformanceFrequency(&freq);
-	QueryPerformanceCounter(&count);
-	return (double)count.QuadPart * 1000.0 / (double)freq.QuadPart;
+	for (int r = 0; r < RUNS; r++) {
+		QueryPerformanceCounter(&t_start);
+		kernel(A, B, n, sdot);
+		QueryPerformanceCounter(&t_end);
+		sum_ms += (double)(t_end.QuadPart - t_start.QuadPart) * 1000.0 / freq.QuadPart;
+	}
+	return sum_ms / RUNS;
 }
 
 int main() {
-	srand(1);
+	// vector lengths 2^20, 2^24, 2^28 (2^30 does not fit in my laptop's memory)
+	const int exps[] = { 20, 24, 28 };
+	const int count = sizeof(exps) / sizeof(exps[0]);
+	const long long max_n = 1LL << exps[count - 1];
 
-	// n = 2^20, 2^24, 2^28 (my laptop can't handle 2^30)
-	int vec_size_exp[] = { 20, 24, 28 };
-
-	for (int i = 0; i < 3; i++) {
-		long long n = 1LL << vec_size_exp[i];
-
-		double* A = generate_random_array(n);
-		double* B = generate_random_array(n);
-		if (A == NULL || B == NULL) {
-			printf("memory allocation failed for n = %lld\n", n);
-			return 1;
-		}
-
-		double sdot_c = 0.0, sdot_asm = 0.0;
-		double total_c = 0.0, total_asm = 0.0;
-		double start;
-
-		for (int j = 0; j < NUM_RUNS; j++) {
-			start = now_ms();
-			cdot_product(A, B, n, &sdot_c);
-			total_c += now_ms() - start;
-
-			start = now_ms();
-			asmdot_product(A, B, n, &sdot_asm);
-			total_asm += now_ms() - start;
-
-			// the C result is the answer key
-			if (fabs(sdot_c - sdot_asm) > 1e-6) {
-				printf("c and asm results do not match for n = %lld\n", n);
-				return 1;
-			}
-		}
-
-		printf("n = 2^%d (%lld)\n", vec_size_exp[i], n);
-		printf("C      sdot = %.6f\n", sdot_c);
-		printf("x86-64 sdot = %.6f\n", sdot_asm);
-		printf("Correctness check: PASS\n");
-		printf("C      avg time: %.4f ms\n", total_c / NUM_RUNS);
-		printf("x86-64 avg time: %.4f ms\n\n", total_asm / NUM_RUNS);
-
-		free(A);
-		free(B);
+	// allocate once at the biggest size, smaller tests just use the first n entries
+	double* A = (double*)malloc(max_n * sizeof(double));
+	double* B = (double*)malloc(max_n * sizeof(double));
+	if (A == NULL || B == NULL) {
+		printf("could not allocate %lld doubles per vector\n", max_n);
+		return 1;
 	}
 
+	srand(2026);
+	fill_random(A, max_n, -1.0, 1.0);
+	fill_random(B, max_n, -1.0, 1.0);
+
+	printf("%-6s | %-18s | %-18s | %-10s | %-10s | %s\n",
+		"n", "C sdot", "x86-64 sdot", "C (ms)", "ASM (ms)", "check");
+
+	for (int i = 0; i < count; i++) {
+		long long n = 1LL << exps[i];
+		double sdot_c, sdot_asm;
+
+		double ms_c = time_kernel(cdot_product, A, B, n, &sdot_c);
+		double ms_asm = time_kernel(asmdot_product, A, B, n, &sdot_asm);
+
+		const char* check = (fabs(sdot_c - sdot_asm) < 1e-6) ? "OK" : "MISMATCH";
+		printf("2^%-4d | %18.6f | %18.6f | %10.4f | %10.4f | %s\n",
+			exps[i], sdot_c, sdot_asm, ms_c, ms_asm, check);
+	}
+
+	free(A);
+	free(B);
 	return 0;
 }
