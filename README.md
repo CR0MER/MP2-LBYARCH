@@ -1,11 +1,11 @@
 # MP2 LBYARCH
 
-x86-to-C Interface Programming Project (LBYARCH Machine Project 2)
+x86-to-C Interface Programming Project 
 
 **Group members:**
 1. Bien Aouien C. Miranda 
 
-- Just me for now, maybe forever 
+Just me for now, maybe forever 
 
 ## Description
 
@@ -96,4 +96,4 @@ n = 2^24 and n = 2^28:
 
 ## Video
 
-_Add video link here_
+https://youtu.be/X4pQUOVGz08
