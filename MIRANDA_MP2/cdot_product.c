@@ -81,7 +81,7 @@ int main() {
 			printf("%-4d | %18.6f | %10.4f | %18.6f | %10.4f | %s\n",
 				r + 1, sdot_c[r], ms_c[r], sdot_asm[r], ms_asm[r], ok ? "OK" : "MISMATCH");
 		}
-		printf("Average: C = %.4f ms, x86-64 = %.4f ms  (correctness: %s)\n\n",
+		printf("Average: C = %.4f ms, x86-64 = %.4f ms ,  %s\n\n",
 			total_c / RUNS, total_asm / RUNS, all_ok ? "PASS" : "FAIL");
 	}
 
