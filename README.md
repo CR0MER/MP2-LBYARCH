@@ -32,9 +32,10 @@ The assembly function follows the Windows x64 calling convention: `rcx` = A, `rd
 
 ## How to run
 
-1. Get [NASM](https://www.nasm.us/) and place `nasm.exe` at `C:\NASM\nasm.exe`. The project builds the `.asm` file with that path.
-2. Open `MIRANDA_MP2.slnx` in Visual Studio.
-3. Select the **x64** platform (Debug or Release) and run (Ctrl+F5).
+1. Download the repo as a zip file and extract it
+3. Get [NASM](https://www.nasm.us/) and place `nasm.exe` at `C:\NASM\nasm.exe`. The project builds the `.asm` file with that path.
+4. Open `MIRANDA_MP2.slnx` in Visual Studio.
+5. Select the **x64** platform (Debug or Release) and hit run.
 
 Note: the program allocates about 4 GB of memory (two vectors of 2^28 doubles), so close other heavy programs before running it.
 
